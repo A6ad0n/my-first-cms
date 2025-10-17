@@ -38,6 +38,18 @@ switch ($action) {
     case 'deleteCategory':
         deleteCategory();
         break;
+    case 'listUsers':
+        listUsers();
+        break;
+    case 'newUser':
+        newUser();
+        break;
+    case 'editUser':
+        editUser();
+        break;
+    case 'deleteUser':
+        deleteUser();
+        break;
     default:
         listArticles();
 }
@@ -51,21 +63,43 @@ function login() {
     $results['pageTitle'] = "Admin Login | Widget News";
 
     if (isset($_POST['login'])) {
+        $username = $_POST['username'] ?? '';
+        $password = $_POST['password'] ?? '';
 
         // Пользователь получает форму входа: попытка авторизировать пользователя
 
-        if ($_POST['username'] == ADMIN_USERNAME 
-                && $_POST['password'] == ADMIN_PASSWORD) {
+        if ($username == ADMIN_USERNAME 
+                && $password == ADMIN_PASSWORD) {
 
           // Вход прошел успешно: создаем сессию и перенаправляем на страницу администратора
           $_SESSION['username'] = ADMIN_USERNAME;
+          $_SESSION['role'] = 'admin';
           header( "Location: admin.php");
 
         } else {
+            try {
+                $conn = new PDO(DB_DSN, DB_USERNAME, DB_PASSWORD);
+                $sql = "SELECT * FROM users WHERE username=:username AND password=:password AND active=1";
+                $st = $conn->prepare($sql);
+                $st->bindValue(":username", $username, PDO::PARAM_STR);
+                $st->bindValue(":password", $password, PDO::PARAM_STR);
+                $st->execute();
+                $user = $st->fetch(PDO::FETCH_ASSOC);
+                $conn = null;
 
-          // Ошибка входа: выводим сообщение об ошибке для пользователя
-          $results['errorMessage'] = "Неправильный пароль, попробуйте ещё раз.";
-          require( TEMPLATE_PATH . "/admin/loginForm.php" );
+                if ($user) {
+                    $_SESSION['username'] = $user['username'];
+                    $_SESSION['role'] = 'admin';
+                    header("Location: admin.php");
+                    return;
+                } else {
+                    $results['errorMessage'] = "Incorrect username or password";
+                }
+            } catch (PDOException $e) {
+                $results['errorMessage'] = "DB Error: " . $e->getMessage();
+            }
+
+            require(TEMPLATE_PATH . "/admin/loginForm.php");
         }
 
     } else {
@@ -301,6 +335,73 @@ function deleteCategory() {
 
     $category->delete();
     header( "Location: admin.php?action=listCategories&status=categoryDeleted" );
+}
+
+function listUsers() {
+    $results = array();
+    $data = User::getList();
+    $results['users'] = $data['result'];
+    $results['totalRows'] = $data['totalRows'];
+    $results['Pagetitle'] = "Users";
+
+    if (isset($_GET['error'])) {
+        if ($_GET['error']=="userNotFound") $results['errorMessage'] = "Error: User not Found";
+    }
+
+    if (isset($_GET['status'])) {
+        if ($_GET['status']=="changesSaved") $results['statusMessage']="Your changes have been saved";
+        if ($_GET['status']=="userDeleted") $results['statusMessage']="User has been deleted successfully";
+    }
+    require(TEMPLATE_PATH . "/admin/listUsers.php");
+}
+
+function newUser() {
+    $results = array();
+    $results['pageTitle'] = "New User";
+    $results['formAction'] = "newUser";
+
+    if (isset($_POST['saveChanges'])) {
+        $user = new User;
+        $user->createFormValues($_POST);
+        $user->insert();
+        header("Location: admin.php?action=listUsers&status=changesSaved");
+    } else if (isset($_POST['cancel'])) {
+        header("Location: admin.php?action=listUsers");
+    } else {
+        $results['user'] = new User;
+        require(TEMPLATE_PATH . "/admin/editUser.php");
+    }
+}
+
+function editUser() {
+    $results = array();
+    $results['pageTitle'] = "Edit User";
+    $results['formAction'] = "editUser";
+    
+
+    if (isset($_POST['saveChanges'])) {
+        if (!$user = User::getById((int)$_POST['userId'])) {
+            header("Location: admin.php?action=listUser&error=userNowFound");
+            return;
+        }
+        $user->createFormValues($_POST);
+        $user->update();
+        header("Location: admin.php?action=listUser&status=changesSaved");
+    } elseif (isset($_POST['cancel'])) {
+        header("Location: admin.php?action=listUsers");
+    } else {
+        $results['user']=User::getById((int)$_GET['userId']);
+        require(TEMPLATE_PATH . "/admin/editUser.php");
+    }
+}
+
+function deleteUser() {
+    if (!$user=User::getById((int)$_GET['userId'])) {
+        header("Location: admin.php?action=listUsers&error=userNotFound");
+        return;
+    }
+    $user->delete();
+    header("Location: admin.php?action=listUsers&status=userDeleted");
 }
 
         

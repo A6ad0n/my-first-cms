@@ -1,6 +1,7 @@
 
 <?php include "templates/include/header.php" ?>
     <ul id="headlines">
+    <?php echo phpversion()?>
     <?php foreach ($results['articles'] as $article) { ?>
         <li class='<?php echo $article->id?>'>
             <h2>
@@ -26,7 +27,14 @@
                     </span>
                 <?php } ?>
             </h2>
-            <p class="summary"><?php echo htmlspecialchars($article->summary)?></p>
+            <?php
+                $content = mb_substr($article->content, 0, 50);
+                $lastSpace = mb_strrpos($content, ' ');
+                if ($lastSpace !== false) {
+                    $content = mb_substr($content, 0, $lastSpace);
+                }
+                ?>
+            <p class="summary"><?php echo htmlspecialchars($content . '...') ?></p>
             <img id="loader-identity" src="JS/ajax-loader.gif" alt="gif">
             
             <ul class="ajax-load">

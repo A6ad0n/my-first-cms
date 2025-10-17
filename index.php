@@ -38,8 +38,9 @@ function archive()
     
     $data = Article::getList( 100000, $results['category'] ? $results['category']->id : null );
     
-    $results['articles'] = $data['results'];
-    $results['totalRows'] = $data['totalRows'];
+    $archivedArticles = array_filter($data['results'], fn($article) => $article->active == 0);
+    $results['articles'] = $archivedArticles;
+    $results['totalRows'] = count($archivedArticles);
     
     $data = Category::getList();
     $results['categories'] = array();
@@ -87,8 +88,9 @@ function homepage()
 {
     $results = array();
     $data = Article::getList(HOMEPAGE_NUM_ARTICLES);
-    $results['articles'] = $data['results'];
-    $results['totalRows'] = $data['totalRows'];
+    $activeArticles = array_filter($data['results'], fn($article) => $article->active == 1);
+    $results['articles'] = $activeArticles;
+    $results['totalRows'] = count($activeArticles);
     
     $data = Category::getList();
     $results['categories'] = array();
